@@ -169,7 +169,8 @@ fun ApcsScreen(viewModel: ApcsViewModel) {
             statusMessage = state.statusMessage,
             onToggleBookmark = { viewModel.toggleBookmark(entry.id) },
             onCopyInclude = { copyText("#include ${entry.name}", "#include ${entry.name}") },
-            onCopyExample = { copyText(entry.exampleCode, "${entry.name} 範例") },
+            onCopyExample = { copyText(entry.exampleCode, "${entry.name} 完整範例") },
+            onCopySnippet = { code, label -> copyText(code, label) },
             onDismiss = viewModel::closeHeaderDetail
         )
     }
@@ -555,6 +556,7 @@ private fun HeaderDetailScreen(
     onToggleBookmark: () -> Unit,
     onCopyInclude: () -> Unit,
     onCopyExample: () -> Unit,
+    onCopySnippet: (String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
     Dialog(
@@ -692,21 +694,23 @@ private fun HeaderDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "常用語法與時間複雜度",
+                        text = "常用語法・格式與範例",
                         color = ApcsColors.MujiRed,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold
                     )
                     entry.functions.forEachIndexed { idx, fn ->
                         if (idx > 0) {
+                            Spacer(modifier = Modifier.height(2.dp))
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(1.dp)
                                     .background(ApcsColors.Hairline)
                             )
+                            Spacer(modifier = Modifier.height(2.dp))
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -717,7 +721,7 @@ private fun HeaderDetailScreen(
                                     color = ApcsColors.InkPrimary,
                                     fontSize = 13.sp,
                                     fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f)
                                 )
                                 if (fn.complexity != "—") {
@@ -742,6 +746,97 @@ private fun HeaderDetailScreen(
                                 fontSize = 12.sp,
                                 lineHeight = 18.sp
                             )
+                            if (fn.usageFormat.isNotBlank() || fn.usageExample.isNotBlank()) {
+                                val copyTarget = fn.usageExample.ifBlank { fn.usageFormat }
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(ApcsColors.CodeBg, RoundedCornerShape(3.dp))
+                                        .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(3.dp))
+                                        .clickable { onCopySnippet(copyTarget, "${fn.signature} 範例") }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (fn.usageFormat.isNotBlank()) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.Top
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .padding(top = 2.dp)
+                                                    .background(ApcsColors.MujiRedSoft, RoundedCornerShape(2.dp))
+                                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                                            ) {
+                                                Text(
+                                                    text = "格式",
+                                                    color = ApcsColors.MujiRed,
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Medium
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .horizontalScroll(rememberScrollState())
+                                            ) {
+                                                Text(
+                                                    text = fn.usageFormat,
+                                                    color = ApcsColors.InkSecondary,
+                                                    fontSize = 11.5.sp,
+                                                    lineHeight = 17.sp,
+                                                    fontFamily = FontFamily.Monospace
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Icon(
+                                                imageVector = Icons.Outlined.ContentCopy,
+                                                contentDescription = "複製",
+                                                tint = ApcsColors.InkMuted,
+                                                modifier = Modifier
+                                                    .padding(top = 2.dp)
+                                                    .size(12.dp)
+                                            )
+                                        }
+                                    }
+                                    if (fn.usageExample.isNotBlank()) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.Top
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .padding(top = 2.dp)
+                                                    .background(ApcsColors.CardBg, RoundedCornerShape(2.dp))
+                                                    .border(0.5.dp, ApcsColors.Hairline, RoundedCornerShape(2.dp))
+                                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                                            ) {
+                                                Text(
+                                                    text = "範例",
+                                                    color = ApcsColors.InkPrimary,
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Medium
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .horizontalScroll(rememberScrollState())
+                                            ) {
+                                                Text(
+                                                    text = fn.usageExample,
+                                                    color = ApcsColors.InkPrimary,
+                                                    fontSize = 11.5.sp,
+                                                    lineHeight = 17.sp,
+                                                    fontFamily = FontFamily.Monospace
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -761,7 +856,7 @@ private fun HeaderDetailScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "實用範例",
+                            text = "完整組合範例",
                             color = ApcsColors.MujiRed,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold

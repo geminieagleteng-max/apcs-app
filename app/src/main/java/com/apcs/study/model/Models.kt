@@ -12,7 +12,9 @@ enum class HeaderCategory(val label: String) {
 data class HeaderFunction(
     val signature: String,
     val description: String,
-    val complexity: String
+    val complexity: String,
+    val usageFormat: String = "",
+    val usageExample: String = ""
 )
 
 data class HeaderEntry(
