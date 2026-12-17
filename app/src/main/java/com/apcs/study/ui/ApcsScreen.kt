@@ -1,0 +1,1139 @@
+package com.apcs.study.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.CheckCircleOutline
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.apcs.study.data.HeaderData
+import com.apcs.study.model.Difficulty
+import com.apcs.study.model.HeaderCategory
+import com.apcs.study.model.HeaderEntry
+import com.apcs.study.model.QuizTopic
+import com.apcs.study.ui.theme.ApcsColors
+import kotlinx.coroutines.delay
+
+@Composable
+fun ApcsScreen(viewModel: ApcsViewModel) {
+    val state by viewModel.uiState.collectAsState()
+    var showSplash by remember { mutableStateOf(true) }
+    val clipboard = LocalClipboardManager.current
+
+    fun copyText(text: String, label: String) {
+        clipboard.setText(AnnotatedString(text))
+        viewModel.showMessage("已複製 $label")
+    }
+
+    LaunchedEffect(state.statusMessage) {
+        if (state.statusMessage != null) {
+            delay(2200)
+            viewModel.clearMessage()
+        }
+    }
+
+    Scaffold(
+        containerColor = ApcsColors.PaperBg
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(innerPadding)
+                .padding(horizontal = 20.dp)
+        ) {
+            Spacer(modifier = Modifier.height(8.dp))
+            ApcsHeader(
+                correctCount = state.correctIds.size,
+                totalCount = state.allQuestions.size
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            ApcsTabSwitcher(
+                selectedTab = state.activeTab,
+                headerCount = state.allHeaders.size,
+                wrongCount = state.wrongIds.size,
+                onSelect = viewModel::selectTab
+            )
+
+            state.statusMessage?.let { msg ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ApcsColors.MujiRedSoft, RoundedCornerShape(3.dp))
+                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                ) {
+                    Text(text = msg, color = ApcsColors.MujiRed, fontSize = 12.sp)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (state.activeTab == 0) {
+                HeadersTab(
+                    state = state,
+                    onQueryChange = viewModel::setHeaderQuery,
+                    onCategoryChange = viewModel::setHeaderCategory,
+                    onToggleBookmarkedOnly = viewModel::toggleBookmarkedOnly,
+                    onToggleBookmark = viewModel::toggleBookmark,
+                    onOpenDetail = viewModel::openHeaderDetail,
+                    onCopyStarter = { copyText(HeaderData.IO_SPEEDUP_SNIPPET, "C++ 起手式模板") }
+                )
+            } else {
+                QuizTab(
+                    state = state,
+                    onTopicChange = viewModel::setQuizTopic,
+                    onToggleWrongOnly = viewModel::toggleWrongOnly,
+                    onSelectAnswer = viewModel::selectAnswer,
+                    onRetry = viewModel::retryCurrentQuestion,
+                    onPrev = viewModel::goPrevQuestion,
+                    onNext = viewModel::goNextQuestion,
+                    onRandom = viewModel::goRandomQuestion,
+                    onReset = viewModel::resetQuizProgress
+                )
+            }
+        }
+    }
+
+    state.selectedHeader?.let { entry ->
+        HeaderDetailScreen(
+            entry = entry,
+            isBookmarked = entry.id in state.bookmarkedIds,
+            statusMessage = state.statusMessage,
+            onToggleBookmark = { viewModel.toggleBookmark(entry.id) },
+            onCopyInclude = { copyText("#include ${entry.name}", "#include ${entry.name}") },
+            onCopyExample = { copyText(entry.exampleCode, "${entry.name} 範例") },
+            onDismiss = viewModel::closeHeaderDetail
+        )
+    }
+
+    AnimatedVisibility(
+        visible = showSplash,
+        exit = fadeOut(animationSpec = tween(360))
+    ) {
+        ApcsSplashOverlay(onFinished = { showSplash = false })
+    }
+}
+
+@Composable
+private fun ApcsSplashOverlay(onFinished: () -> Unit) {
+    val borderProgress = remember { Animatable(0f) }
+    val contentAlpha = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        borderProgress.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+        contentAlpha.animateTo(1f, tween(300))
+        delay(450)
+        onFinished()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ApcsColors.PaperBg),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val r = 12.dp.toPx()
+                    drawRoundRect(
+                        color = ApcsColors.MujiRed.copy(alpha = borderProgress.value),
+                        cornerRadius = CornerRadius(r, r),
+                        style = Stroke(width = 2.5.dp.toPx())
+                    )
+                }
+                Text(
+                    text = "程",
+                    color = ApcsColors.MujiRed,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.alpha(contentAlpha.value)
+                )
+            }
+            Spacer(modifier = Modifier.height(18.dp))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.alpha(contentAlpha.value)
+            ) {
+                Text(
+                    text = "程題",
+                    color = ApcsColors.InkPrimary,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 4.sp
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "APCS  ·  標頭速查與觀念演練",
+                    color = ApcsColors.InkMuted,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.4.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ApcsHeader(correctCount: Int, totalCount: Int) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .border(1.5.dp, ApcsColors.MujiRed, RoundedCornerShape(6.dp))
+                    .background(ApcsColors.PaperBg, RoundedCornerShape(6.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "程",
+                    color = ApcsColors.MujiRed,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = "程題",
+                color = ApcsColors.InkPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 1.sp
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = "APCS",
+                color = ApcsColors.InkMuted,
+                fontSize = 10.sp,
+                letterSpacing = 1.5.sp
+            )
+        }
+        Box(
+            modifier = Modifier
+                .background(
+                    if (correctCount == totalCount && totalCount > 0) ApcsColors.SuccessGreenSoft else ApcsColors.SoftSurface,
+                    RoundedCornerShape(3.dp)
+                )
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = "觀念精熟 $correctCount / $totalCount",
+                color = if (correctCount == totalCount && totalCount > 0) ApcsColors.SuccessGreen else ApcsColors.InkSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}
+
+@Composable
+private fun ApcsTabSwitcher(
+    selectedTab: Int,
+    headerCount: Int,
+    wrongCount: Int,
+    onSelect: (Int) -> Unit
+) {
+    val tabs = listOf(
+        "標頭速查 ($headerCount)",
+        if (wrongCount > 0) "觀念刷題（錯 $wrongCount）" else "觀念刷題"
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(2.dp))
+            .background(ApcsColors.CardBg, RoundedCornerShape(2.dp))
+    ) {
+        tabs.forEachIndexed { idx, label ->
+            val selected = selectedTab == idx
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .background(if (selected) ApcsColors.PaperBg else ApcsColors.CardBg)
+                    .clickable { onSelect(idx) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    color = if (selected) ApcsColors.MujiRed else ApcsColors.InkSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                )
+                if (selected) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(2.dp)
+                            .background(ApcsColors.MujiRed)
+                    )
+                }
+            }
+            if (idx < tabs.lastIndex) {
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(40.dp)
+                        .background(ApcsColors.Hairline)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeadersTab(
+    state: ApcsUiState,
+    onQueryChange: (String) -> Unit,
+    onCategoryChange: (HeaderCategory?) -> Unit,
+    onToggleBookmarkedOnly: () -> Unit,
+    onToggleBookmark: (String) -> Unit,
+    onOpenDetail: (HeaderEntry) -> Unit,
+    onCopyStarter: () -> Unit
+) {
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = ApcsColors.MujiRedSoft,
+        selectedLabelColor = ApcsColors.MujiRed
+    )
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = state.headerQuery,
+            onValueChange = onQueryChange,
+            placeholder = { Text("搜尋標頭檔、函式或用途（如 sort、BFS）…", fontSize = 13.sp) },
+            leadingIcon = {
+                Icon(Icons.Outlined.Search, contentDescription = null, tint = ApcsColors.InkMuted)
+            },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(
+                selected = state.headerCategory == null && !state.bookmarkedOnly,
+                onClick = { onCategoryChange(null) },
+                label = { Text("全部", fontSize = 11.sp) },
+                colors = chipColors
+            )
+            FilterChip(
+                selected = state.bookmarkedOnly,
+                onClick = onToggleBookmarkedOnly,
+                label = { Text("已收藏 (${state.bookmarkedIds.size})", fontSize = 11.sp) },
+                colors = chipColors
+            )
+            HeaderCategory.entries.forEach { cat ->
+                FilterChip(
+                    selected = state.headerCategory == cat && !state.bookmarkedOnly,
+                    onClick = { onCategoryChange(if (state.headerCategory == cat) null else cat) },
+                    label = { Text(cat.label, fontSize = 11.sp) },
+                    colors = chipColors
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+
+        val list = state.filteredHeaders
+        if (list.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = if (state.bookmarkedOnly) "尚未收藏任何標頭檔" else "找不到符合條件的標頭檔",
+                    color = ApcsColors.InkMuted,
+                    fontSize = 14.sp
+                )
+            }
+        } else {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 24.dp)
+            ) {
+                if (state.headerQuery.isBlank() && state.headerCategory == null && !state.bookmarkedOnly) {
+                    item(key = "starter_banner") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(ApcsColors.SoftSurface, RoundedCornerShape(4.dp))
+                                .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(4.dp))
+                                .clickable { onCopyStarter() }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "考場起手式：萬用標頭 + IO 加速",
+                                    color = ApcsColors.InkPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = "點擊一鍵複製 #include <bits/stdc++.h> 模板",
+                                    color = ApcsColors.InkMuted,
+                                    fontSize = 11.sp
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Outlined.ContentCopy,
+                                contentDescription = "複製",
+                                tint = ApcsColors.MujiRed,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+                items(list, key = { it.id }) { entry ->
+                    HeaderRowCard(
+                        entry = entry,
+                        isBookmarked = entry.id in state.bookmarkedIds,
+                        onToggleBookmark = { onToggleBookmark(entry.id) },
+                        onClick = { onOpenDetail(entry) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeaderRowCard(
+    entry: HeaderEntry,
+    isBookmarked: Boolean,
+    onToggleBookmark: () -> Unit,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(ApcsColors.CardBg, RoundedCornerShape(4.dp))
+            .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(4.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = entry.name,
+                    color = ApcsColors.InkPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Monospace
+                )
+                FrequencyTag(frequency = entry.frequency)
+                Text(
+                    text = entry.category.label,
+                    color = ApcsColors.InkMuted,
+                    fontSize = 10.sp
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = entry.summary,
+                color = ApcsColors.InkSecondary,
+                fontSize = 12.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 18.sp
+            )
+        }
+        IconButton(onClick = onToggleBookmark, modifier = Modifier.size(34.dp)) {
+            Icon(
+                imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                contentDescription = "收藏",
+                tint = if (isBookmarked) ApcsColors.MujiRed else ApcsColors.InkMuted,
+                modifier = Modifier.size(19.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun FrequencyTag(frequency: String) {
+    val isMust = frequency == "必背"
+    Box(
+        modifier = Modifier
+            .background(
+                if (isMust) ApcsColors.MujiRedSoft else ApcsColors.SoftSurface,
+                RoundedCornerShape(2.dp)
+            )
+            .padding(horizontal = 5.dp, vertical = 1.dp)
+    ) {
+        Text(
+            text = frequency,
+            color = if (isMust) ApcsColors.MujiRed else ApcsColors.InkSecondary,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+@Composable
+private fun HeaderDetailScreen(
+    entry: HeaderEntry,
+    isBookmarked: Boolean,
+    statusMessage: String?,
+    onToggleBookmark: () -> Unit,
+    onCopyInclude: () -> Unit,
+    onCopyExample: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(ApcsColors.PaperBg)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ApcsColors.CardBg)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "返回",
+                        tint = ApcsColors.InkPrimary
+                    )
+                }
+                Text(
+                    text = entry.name,
+                    color = ApcsColors.InkPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                FrequencyTag(frequency = entry.frequency)
+                Spacer(modifier = Modifier.width(4.dp))
+                IconButton(onClick = onToggleBookmark) {
+                    Icon(
+                        imageVector = if (isBookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                        contentDescription = "收藏",
+                        tint = if (isBookmarked) ApcsColors.MujiRed else ApcsColors.InkMuted
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(ApcsColors.Hairline)
+            )
+            statusMessage?.let { msg ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ApcsColors.MujiRedSoft)
+                        .padding(horizontal = 18.dp, vertical = 7.dp)
+                ) {
+                    Text(text = msg, color = ApcsColors.MujiRed, fontSize = 12.sp)
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Summary & Exam Tip
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ApcsColors.CardBg, RoundedCornerShape(4.dp))
+                        .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(4.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "用途簡介 · ${entry.category.label}",
+                            color = ApcsColors.MujiRed,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        TextButton(
+                            onClick = onCopyInclude,
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        ) {
+                            Icon(
+                                Icons.Outlined.ContentCopy,
+                                contentDescription = null,
+                                tint = ApcsColors.InkSecondary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("複製 #include", color = ApcsColors.InkSecondary, fontSize = 11.sp)
+                        }
+                    }
+                    Text(
+                        text = entry.summary,
+                        color = ApcsColors.InkPrimary,
+                        fontSize = 14.sp,
+                        lineHeight = 22.sp
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ApcsColors.MujiRedSoft, RoundedCornerShape(3.dp))
+                            .padding(10.dp)
+                    ) {
+                        Text(
+                            text = "考場提醒：${entry.examTip}",
+                            color = ApcsColors.MujiRed,
+                            fontSize = 12.sp,
+                            lineHeight = 19.sp
+                        )
+                    }
+                }
+
+                // Functions list
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ApcsColors.CardBg, RoundedCornerShape(4.dp))
+                        .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(4.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "常用語法與時間複雜度",
+                        color = ApcsColors.MujiRed,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    entry.functions.forEachIndexed { idx, fn ->
+                        if (idx > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(ApcsColors.Hairline)
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = fn.signature,
+                                    color = ApcsColors.InkPrimary,
+                                    fontSize = 13.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (fn.complexity != "—") {
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .background(ApcsColors.SoftSurface, RoundedCornerShape(2.dp))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = fn.complexity,
+                                            color = ApcsColors.InkSecondary,
+                                            fontSize = 10.sp,
+                                            fontFamily = FontFamily.Monospace
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = fn.description,
+                                color = ApcsColors.InkSecondary,
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp
+                            )
+                        }
+                    }
+                }
+
+                // Example code
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ApcsColors.CardBg, RoundedCornerShape(4.dp))
+                        .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(4.dp))
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "實用範例",
+                            color = ApcsColors.MujiRed,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        TextButton(
+                            onClick = onCopyExample,
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        ) {
+                            Icon(
+                                Icons.Outlined.ContentCopy,
+                                contentDescription = null,
+                                tint = ApcsColors.MujiRed,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("複製程式碼", color = ApcsColors.MujiRed, fontSize = 11.sp)
+                        }
+                    }
+                    CodeBlock(code = entry.exampleCode)
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CodeBlock(code: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(ApcsColors.CodeBg, RoundedCornerShape(3.dp))
+            .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(3.dp))
+            .horizontalScroll(rememberScrollState())
+            .padding(12.dp)
+    ) {
+        Text(
+            text = code,
+            color = ApcsColors.InkPrimary,
+            fontSize = 12.sp,
+            lineHeight = 19.sp,
+            fontFamily = FontFamily.Monospace
+        )
+    }
+}
+
+@Composable
+private fun QuizTab(
+    state: ApcsUiState,
+    onTopicChange: (QuizTopic?) -> Unit,
+    onToggleWrongOnly: () -> Unit,
+    onSelectAnswer: (Int) -> Unit,
+    onRetry: () -> Unit,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onRandom: () -> Unit,
+    onReset: () -> Unit
+) {
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = ApcsColors.MujiRedSoft,
+        selectedLabelColor = ApcsColors.MujiRed
+    )
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Stats row
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(ApcsColors.CardBg, RoundedCornerShape(3.dp))
+                .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(3.dp))
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            val acc = if (state.attemptedCount == 0) 0 else (state.correctIds.size * 100 / state.attemptedCount)
+            Text(
+                text = "答對 ${state.correctIds.size}  ·  錯題 ${state.wrongIds.size}  ·  正確率 $acc%",
+                color = ApcsColors.InkSecondary,
+                fontSize = 11.sp
+            )
+            if (state.attemptedCount > 0) {
+                TextButton(
+                    onClick = onReset,
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                ) {
+                    Text("重設", color = ApcsColors.InkMuted, fontSize = 11.sp)
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Topic chips
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(
+                selected = state.quizTopic == null && !state.wrongOnly,
+                onClick = { onTopicChange(null) },
+                label = { Text("全部", fontSize = 11.sp) },
+                colors = chipColors
+            )
+            FilterChip(
+                selected = state.wrongOnly,
+                onClick = onToggleWrongOnly,
+                label = { Text("只刷錯題 (${state.wrongIds.size})", fontSize = 11.sp) },
+                colors = chipColors
+            )
+            QuizTopic.entries.forEach { topic ->
+                FilterChip(
+                    selected = state.quizTopic == topic && !state.wrongOnly,
+                    onClick = { onTopicChange(if (state.quizTopic == topic) null else topic) },
+                    label = { Text(topic.label, fontSize = 11.sp) },
+                    colors = chipColors
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+
+        val question = state.currentQuestion
+        val total = state.filteredQuestions.size
+        if (question == null) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircleOutline,
+                        contentDescription = null,
+                        tint = ApcsColors.SuccessGreen,
+                        modifier = Modifier.size(44.dp)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = if (state.wrongOnly) "目前沒有待訂正錯題！" else "此分類尚無題目",
+                        color = ApcsColors.InkPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    if (state.wrongOnly) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = { onTopicChange(null) },
+                            shape = RoundedCornerShape(3.dp),
+                            border = BorderStroke(1.dp, ApcsColors.MujiRed)
+                        ) {
+                            Text("回到全部題目", color = ApcsColors.MujiRed, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+            return
+        }
+
+        val selected = state.selectedOptionIndex
+        val answered = selected != null
+        val labels = listOf("A", "B", "C", "D")
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Question meta row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = if (state.currentQuestionIndex >= 0) {
+                            "第 ${state.currentQuestionIndex + 1} / $total 題"
+                        } else {
+                            "已完成訂正"
+                        },
+                        color = ApcsColors.InkPrimary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Box(
+                        modifier = Modifier
+                            .background(ApcsColors.MujiRedSoft, RoundedCornerShape(2.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(question.topic.label, color = ApcsColors.MujiRed, fontSize = 10.sp)
+                    }
+                    val (diffBg, diffFg) = when (question.difficulty) {
+                        Difficulty.BASIC -> ApcsColors.SoftSurface to ApcsColors.InkSecondary
+                        Difficulty.MEDIUM -> ApcsColors.AmberSoft to ApcsColors.AmberText
+                        Difficulty.HARD -> ApcsColors.MujiRedSoft to ApcsColors.MujiRed
+                    }
+                    Box(
+                        modifier = Modifier
+                            .background(diffBg, RoundedCornerShape(2.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(question.difficulty.label, color = diffFg, fontSize = 10.sp)
+                    }
+                }
+                when (question.id) {
+                    in state.correctIds -> Text("曾答對", color = ApcsColors.SuccessGreen, fontSize = 11.sp)
+                    in state.wrongIds -> Text("待訂正", color = ApcsColors.MujiRed, fontSize = 11.sp)
+                }
+            }
+
+            // Question prompt + code
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ApcsColors.CardBg, RoundedCornerShape(4.dp))
+                    .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(4.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = question.prompt,
+                    color = ApcsColors.InkPrimary,
+                    fontSize = 14.sp,
+                    lineHeight = 22.sp
+                )
+                question.code?.let { code ->
+                    CodeBlock(code = code)
+                }
+            }
+
+            // Options
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                question.options.forEachIndexed { idx, optText ->
+                    val isCorrectOpt = idx == question.answerIndex
+                    val isPicked = idx == selected
+                    val bgColor = when {
+                        !answered -> ApcsColors.CardBg
+                        isCorrectOpt -> ApcsColors.SuccessGreenSoft
+                        isPicked -> ApcsColors.MujiRedSoft
+                        else -> ApcsColors.CardBg
+                    }
+                    val borderColor = when {
+                        !answered -> ApcsColors.Hairline
+                        isCorrectOpt -> ApcsColors.SuccessGreen
+                        isPicked -> ApcsColors.MujiRed
+                        else -> ApcsColors.Hairline
+                    }
+                    val textColor = when {
+                        !answered -> ApcsColors.InkPrimary
+                        isCorrectOpt -> ApcsColors.SuccessGreen
+                        isPicked -> ApcsColors.MujiRed
+                        else -> ApcsColors.InkSecondary
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(bgColor, RoundedCornerShape(4.dp))
+                            .border(1.dp, borderColor, RoundedCornerShape(4.dp))
+                            .clickable(enabled = !answered) { onSelectAnswer(idx) }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "(${labels.getOrElse(idx) { "${idx + 1}" }})",
+                            color = textColor,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = optText,
+                            color = textColor,
+                            fontSize = 14.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (answered && isCorrectOpt) {
+                            Text("正確", color = ApcsColors.SuccessGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        } else if (answered && isPicked) {
+                            Text("你的答案", color = ApcsColors.MujiRed, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+
+            // Explanation
+            if (answered) {
+                val isRight = selected == question.answerIndex
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (isRight) ApcsColors.SuccessGreenSoft else ApcsColors.MujiRedSoft,
+                            RoundedCornerShape(4.dp)
+                        )
+                        .border(
+                            1.dp,
+                            if (isRight) ApcsColors.SuccessGreen.copy(alpha = 0.3f) else ApcsColors.MujiRed.copy(alpha = 0.3f),
+                            RoundedCornerShape(4.dp)
+                        )
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = if (isRight) "答對了！詳解" else "答錯了，正確答案為 (${labels[question.answerIndex]}) · 詳解",
+                        color = if (isRight) ApcsColors.SuccessGreen else ApcsColors.MujiRed,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = question.explanation,
+                        color = ApcsColors.InkPrimary,
+                        fontSize = 13.sp,
+                        lineHeight = 21.sp
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+
+        // Bottom navigation bar
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedButton(
+                onClick = onPrev,
+                shape = RoundedCornerShape(3.dp),
+                border = BorderStroke(1.dp, ApcsColors.Hairline),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("上一題", color = ApcsColors.InkPrimary, fontSize = 13.sp)
+            }
+            OutlinedButton(
+                onClick = onRandom,
+                shape = RoundedCornerShape(3.dp),
+                border = BorderStroke(1.dp, ApcsColors.Hairline),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Shuffle,
+                    contentDescription = "隨機一題",
+                    tint = ApcsColors.InkSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            if (answered && (total == 1 && state.currentQuestionIndex >= 0)) {
+                Button(
+                    onClick = onRetry,
+                    colors = ButtonDefaults.buttonColors(containerColor = ApcsColors.MujiRed),
+                    shape = RoundedCornerShape(3.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("再測一次", color = Color.White, fontSize = 13.sp)
+                }
+            } else {
+                Button(
+                    onClick = onNext,
+                    colors = ButtonDefaults.buttonColors(containerColor = ApcsColors.MujiRed),
+                    shape = RoundedCornerShape(3.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (total == 0) "完成" else "下一題", color = Color.White, fontSize = 13.sp)
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+    }
+}
