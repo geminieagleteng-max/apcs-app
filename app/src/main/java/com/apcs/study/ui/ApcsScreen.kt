@@ -36,8 +36,11 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -72,11 +75,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.apcs.study.data.HeaderData
+import com.apcs.study.model.ApcsQuestion
 import com.apcs.study.model.Difficulty
 import com.apcs.study.model.HeaderCategory
 import com.apcs.study.model.HeaderEntry
+import com.apcs.study.model.HeaderQuizMode
 import com.apcs.study.model.QuizTopic
 import com.apcs.study.ui.theme.ApcsColors
+import com.apcs.study.ui.theme.CppHighlighter
 import kotlinx.coroutines.delay
 
 @Composable
@@ -136,8 +142,8 @@ fun ApcsScreen(viewModel: ApcsViewModel) {
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            if (state.activeTab == 0) {
-                HeadersTab(
+            when (state.activeTab) {
+                0 -> HeadersTab(
                     state = state,
                     onQueryChange = viewModel::setHeaderQuery,
                     onCategoryChange = viewModel::setHeaderCategory,
@@ -146,8 +152,15 @@ fun ApcsScreen(viewModel: ApcsViewModel) {
                     onOpenDetail = viewModel::openHeaderDetail,
                     onCopyStarter = { copyText(HeaderData.IO_SPEEDUP_SNIPPET, "C++ 起手式模板") }
                 )
-            } else {
-                QuizTab(
+                1 -> HeaderQuizTab(
+                    state = state,
+                    onModeChange = viewModel::setHeaderQuizMode,
+                    onSelectAnswer = viewModel::selectHeaderQuizAnswer,
+                    onNext = viewModel::nextHeaderQuizQuestion,
+                    onReset = viewModel::resetHeaderQuizStats,
+                    onOpenHeader = viewModel::openHeaderById
+                )
+                else -> QuizTab(
                     state = state,
                     onTopicChange = viewModel::setQuizTopic,
                     onToggleWrongOnly = viewModel::toggleWrongOnly,
@@ -156,6 +169,7 @@ fun ApcsScreen(viewModel: ApcsViewModel) {
                     onPrev = viewModel::goPrevQuestion,
                     onNext = viewModel::goNextQuestion,
                     onRandom = viewModel::goRandomQuestion,
+                    onJumpTo = viewModel::jumpToQuestion,
                     onReset = viewModel::resetQuizProgress
                 )
             }
@@ -308,7 +322,8 @@ private fun ApcsTabSwitcher(
 ) {
     val tabs = listOf(
         "標頭速查 ($headerCount)",
-        if (wrongCount > 0) "觀念刷題（錯 $wrongCount）" else "觀念刷題"
+        "標頭測驗",
+        if (wrongCount > 0) "觀念 (錯 $wrongCount)" else "觀念刷題"
     )
     Row(
         modifier = Modifier
@@ -825,8 +840,11 @@ private fun HeaderDetailScreen(
                                                     .weight(1f)
                                                     .horizontalScroll(rememberScrollState())
                                             ) {
+                                                val highlightedExample = remember(fn.usageExample) {
+                                                    CppHighlighter.highlight(fn.usageExample)
+                                                }
                                                 Text(
-                                                    text = fn.usageExample,
+                                                    text = highlightedExample,
                                                     color = ApcsColors.InkPrimary,
                                                     fontSize = 11.5.sp,
                                                     lineHeight = 17.sp,
@@ -886,6 +904,7 @@ private fun HeaderDetailScreen(
 
 @Composable
 private fun CodeBlock(code: String) {
+    val highlighted = remember(code) { CppHighlighter.highlight(code) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -895,7 +914,7 @@ private fun CodeBlock(code: String) {
             .padding(12.dp)
     ) {
         Text(
-            text = code,
+            text = highlighted,
             color = ApcsColors.InkPrimary,
             fontSize = 12.sp,
             lineHeight = 19.sp,
@@ -914,8 +933,10 @@ private fun QuizTab(
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onRandom: () -> Unit,
+    onJumpTo: (String) -> Unit,
     onReset: () -> Unit
 ) {
+    var showAnswerSheet by remember { mutableStateOf(false) }
     val chipColors = FilterChipDefaults.filterChipColors(
         selectedContainerColor = ApcsColors.MujiRedSoft,
         selectedLabelColor = ApcsColors.MujiRed
@@ -1033,16 +1054,32 @@ private fun QuizTab(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = if (state.currentQuestionIndex >= 0) {
-                            "第 ${state.currentQuestionIndex + 1} / $total 題"
-                        } else {
-                            "已完成訂正"
-                        },
-                        color = ApcsColors.InkPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Row(
+                        modifier = Modifier
+                            .background(ApcsColors.CardBg, RoundedCornerShape(3.dp))
+                            .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(3.dp))
+                            .clickable(enabled = total > 0) { showAnswerSheet = true }
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.GridView,
+                            contentDescription = "答題卡",
+                            tint = ApcsColors.MujiRed,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (state.currentQuestionIndex >= 0) {
+                                "${state.currentQuestionIndex + 1} / $total"
+                            } else {
+                                "已訂正"
+                            },
+                            color = ApcsColors.InkPrimary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                     Box(
                         modifier = Modifier
                             .background(ApcsColors.MujiRedSoft, RoundedCornerShape(2.dp))
@@ -1228,6 +1265,394 @@ private fun QuizTab(
                     Text(if (total == 0) "完成" else "下一題", color = Color.White, fontSize = 13.sp)
                 }
             }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+    }
+
+    if (showAnswerSheet && total > 0) {
+        AnswerSheetDialog(
+            questions = state.filteredQuestions,
+            currentId = question.id,
+            correctIds = state.correctIds,
+            wrongIds = state.wrongIds,
+            onSelect = { id ->
+                onJumpTo(id)
+                showAnswerSheet = false
+            },
+            onDismiss = { showAnswerSheet = false }
+        )
+    }
+}
+
+@Composable
+private fun AnswerSheetDialog(
+    questions: List<ApcsQuestion>,
+    currentId: String,
+    correctIds: Set<String>,
+    wrongIds: Set<String>,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val rows = questions.withIndex().toList().chunked(5)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ApcsColors.CardBg,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "答題卡（共 ${questions.size} 題）",
+                    color = ApcsColors.InkPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LegendDot(color = ApcsColors.SuccessGreenSoft, border = ApcsColors.SuccessGreen, label = "答對")
+                    LegendDot(color = ApcsColors.MujiRedSoft, border = ApcsColors.MujiRed, label = "待訂正")
+                    LegendDot(color = ApcsColors.PaperBg, border = ApcsColors.Hairline, label = "未作")
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rows.forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowItems.forEach { (idx, q) ->
+                            val isCurrent = q.id == currentId
+                            val isCorrect = q.id in correctIds
+                            val isWrong = q.id in wrongIds
+                            val bg = when {
+                                isCorrect -> ApcsColors.SuccessGreenSoft
+                                isWrong -> ApcsColors.MujiRedSoft
+                                else -> ApcsColors.PaperBg
+                            }
+                            val fg = when {
+                                isCorrect -> ApcsColors.SuccessGreen
+                                isWrong -> ApcsColors.MujiRed
+                                else -> ApcsColors.InkPrimary
+                            }
+                            val borderColor = when {
+                                isCurrent -> ApcsColors.MujiRed
+                                isCorrect -> ApcsColors.SuccessGreen.copy(alpha = 0.45f)
+                                isWrong -> ApcsColors.MujiRed.copy(alpha = 0.45f)
+                                else -> ApcsColors.Hairline
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(42.dp)
+                                    .background(bg, RoundedCornerShape(4.dp))
+                                    .border(if (isCurrent) 2.dp else 1.dp, borderColor, RoundedCornerShape(4.dp))
+                                    .clickable { onSelect(q.id) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${idx + 1}",
+                                    color = fg,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                        }
+                        repeat(5 - rowItems.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("關閉", color = ApcsColors.MujiRed)
+            }
+        }
+    )
+}
+
+@Composable
+private fun LegendDot(color: Color, border: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .background(color, RoundedCornerShape(2.dp))
+                .border(1.dp, border, RoundedCornerShape(2.dp))
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(text = label, color = ApcsColors.InkSecondary, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun HeaderQuizTab(
+    state: ApcsUiState,
+    onModeChange: (HeaderQuizMode) -> Unit,
+    onSelectAnswer: (Int) -> Unit,
+    onNext: () -> Unit,
+    onReset: () -> Unit,
+    onOpenHeader: (String) -> Unit
+) {
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = ApcsColors.MujiRedSoft,
+        selectedLabelColor = ApcsColors.MujiRed
+    )
+    val q = state.headerQuizQuestion
+    val selected = state.headerQuizSelected
+    val answered = selected != null
+    val labels = listOf("A", "B", "C", "D")
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        // Stats row
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(ApcsColors.CardBg, RoundedCornerShape(3.dp))
+                .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(3.dp))
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "連勝 ${state.headerQuizStreak}  ·  答對 ${state.headerQuizCorrect} / ${state.headerQuizTotal}",
+                color = if (state.headerQuizStreak >= 3) ApcsColors.MujiRed else ApcsColors.InkSecondary,
+                fontSize = 11.sp,
+                fontWeight = if (state.headerQuizStreak >= 3) FontWeight.Medium else FontWeight.Normal
+            )
+            if (state.headerQuizTotal > 0) {
+                TextButton(
+                    onClick = onReset,
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                ) {
+                    Text("重設", color = ApcsColors.InkMuted, fontSize = 11.sp)
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Mode chips
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            HeaderQuizMode.entries.forEach { mode ->
+                FilterChip(
+                    selected = state.headerQuizMode == mode,
+                    onClick = { onModeChange(mode) },
+                    label = { Text(mode.label, fontSize = 11.sp) },
+                    colors = chipColors
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Question card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ApcsColors.CardBg, RoundedCornerShape(4.dp))
+                    .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(4.dp))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .background(ApcsColors.MujiRedSoft, RoundedCornerShape(2.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = q.modeLabel,
+                        color = ApcsColors.MujiRed,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                Text(
+                    text = q.prompt,
+                    color = ApcsColors.InkSecondary,
+                    fontSize = 13.sp
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ApcsColors.CodeBg, RoundedCornerShape(3.dp))
+                        .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(3.dp))
+                        .padding(horizontal = 14.dp, vertical = 14.dp)
+                ) {
+                    if (q.isHighlightMonospace) {
+                        val highlighted = remember(q.highlightText) {
+                            CppHighlighter.highlight(q.highlightText)
+                        }
+                        Text(
+                            text = highlighted,
+                            color = ApcsColors.InkPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    } else {
+                        Text(
+                            text = q.highlightText,
+                            color = ApcsColors.InkPrimary,
+                            fontSize = 15.sp,
+                            lineHeight = 23.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+                q.subHint?.let { hint ->
+                    Text(
+                        text = hint,
+                        color = ApcsColors.InkMuted,
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    )
+                }
+            }
+
+            // Options
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                q.options.forEachIndexed { idx, optText ->
+                    val isCorrectOpt = idx == q.answerIndex
+                    val isPicked = idx == selected
+                    val bgColor = when {
+                        !answered -> ApcsColors.CardBg
+                        isCorrectOpt -> ApcsColors.SuccessGreenSoft
+                        isPicked -> ApcsColors.MujiRedSoft
+                        else -> ApcsColors.CardBg
+                    }
+                    val borderColor = when {
+                        !answered -> ApcsColors.Hairline
+                        isCorrectOpt -> ApcsColors.SuccessGreen
+                        isPicked -> ApcsColors.MujiRed
+                        else -> ApcsColors.Hairline
+                    }
+                    val textColor = when {
+                        !answered -> ApcsColors.InkPrimary
+                        isCorrectOpt -> ApcsColors.SuccessGreen
+                        isPicked -> ApcsColors.MujiRed
+                        else -> ApcsColors.InkSecondary
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(bgColor, RoundedCornerShape(4.dp))
+                            .border(1.dp, borderColor, RoundedCornerShape(4.dp))
+                            .clickable(enabled = !answered) { onSelectAnswer(idx) }
+                            .padding(horizontal = 14.dp, vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "(${labels.getOrElse(idx) { "${idx + 1}" }})",
+                            color = textColor,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = optText,
+                            color = textColor,
+                            fontSize = 14.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (answered && isCorrectOpt) {
+                            Text("正確", color = ApcsColors.SuccessGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        } else if (answered && isPicked) {
+                            Text("你的答案", color = ApcsColors.MujiRed, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+
+            // Explanation + jump to header detail
+            if (answered) {
+                val isRight = selected == q.answerIndex
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (isRight) ApcsColors.SuccessGreenSoft else ApcsColors.MujiRedSoft,
+                            RoundedCornerShape(4.dp)
+                        )
+                        .border(
+                            1.dp,
+                            if (isRight) ApcsColors.SuccessGreen.copy(alpha = 0.3f) else ApcsColors.MujiRed.copy(alpha = 0.3f),
+                            RoundedCornerShape(4.dp)
+                        )
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = if (isRight) "答對了！解析" else "答錯了，正確答案為 (${labels[q.answerIndex]})",
+                        color = if (isRight) ApcsColors.SuccessGreen else ApcsColors.MujiRed,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = q.explanation,
+                        color = ApcsColors.InkPrimary,
+                        fontSize = 12.5.sp,
+                        lineHeight = 20.sp
+                    )
+                    OutlinedButton(
+                        onClick = { onOpenHeader(q.relatedHeaderId) },
+                        shape = RoundedCornerShape(3.dp),
+                        border = BorderStroke(1.dp, ApcsColors.Hairline),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.MenuBook,
+                            contentDescription = null,
+                            tint = ApcsColors.MujiRed,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("查看完整標頭檔說明", color = ApcsColors.MujiRed, fontSize = 12.sp)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = onNext,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (answered) ApcsColors.MujiRed else ApcsColors.InkPrimary
+            ),
+            shape = RoundedCornerShape(3.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+        ) {
+            Text(
+                text = if (answered) "下一題" else "略過，換一題",
+                color = Color.White,
+                fontSize = 13.sp
+            )
         }
         Spacer(modifier = Modifier.height(12.dp))
     }

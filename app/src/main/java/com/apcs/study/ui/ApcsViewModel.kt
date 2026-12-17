@@ -3,11 +3,14 @@ package com.apcs.study.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.apcs.study.data.HeaderData
+import com.apcs.study.data.HeaderQuizGenerator
 import com.apcs.study.data.QuizData
 import com.apcs.study.data.StudyProgressStore
 import com.apcs.study.model.ApcsQuestion
 import com.apcs.study.model.HeaderCategory
 import com.apcs.study.model.HeaderEntry
+import com.apcs.study.model.HeaderQuizMode
+import com.apcs.study.model.HeaderQuizQuestion
 import com.apcs.study.model.QuizTopic
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +29,14 @@ data class ApcsUiState(
     val bookmarkedOnly: Boolean = false,
     val bookmarkedIds: Set<String> = emptySet(),
     val selectedHeader: HeaderEntry? = null,
+
+    // Header / STL Quick Quiz
+    val headerQuizMode: HeaderQuizMode = HeaderQuizMode.MIXED,
+    val headerQuizQuestion: HeaderQuizQuestion = HeaderQuizGenerator.nextQuestion(HeaderQuizMode.MIXED),
+    val headerQuizSelected: Int? = null,
+    val headerQuizStreak: Int = 0,
+    val headerQuizCorrect: Int = 0,
+    val headerQuizTotal: Int = 0,
 
     // APCS Quiz
     val allQuestions: List<ApcsQuestion> = QuizData.questions,
@@ -135,8 +146,62 @@ class ApcsViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(selectedHeader = entry) }
     }
 
+    fun openHeaderById(id: String) {
+        val entry = _uiState.value.allHeaders.find { it.id == id } ?: return
+        _uiState.update { it.copy(selectedHeader = entry) }
+    }
+
     fun closeHeaderDetail() {
         _uiState.update { it.copy(selectedHeader = null) }
+    }
+
+    // Header / STL Quick Quiz actions
+    fun setHeaderQuizMode(mode: HeaderQuizMode) {
+        _uiState.update { state ->
+            state.copy(
+                headerQuizMode = mode,
+                headerQuizQuestion = HeaderQuizGenerator.nextQuestion(mode, state.headerQuizQuestion.id),
+                headerQuizSelected = null
+            )
+        }
+    }
+
+    fun selectHeaderQuizAnswer(optionIndex: Int) {
+        _uiState.update { state ->
+            if (state.headerQuizSelected != null) return@update state
+            val isRight = optionIndex == state.headerQuizQuestion.answerIndex
+            state.copy(
+                headerQuizSelected = optionIndex,
+                headerQuizStreak = if (isRight) state.headerQuizStreak + 1 else 0,
+                headerQuizCorrect = if (isRight) state.headerQuizCorrect + 1 else state.headerQuizCorrect,
+                headerQuizTotal = state.headerQuizTotal + 1
+            )
+        }
+    }
+
+    fun nextHeaderQuizQuestion() {
+        _uiState.update { state ->
+            state.copy(
+                headerQuizQuestion = HeaderQuizGenerator.nextQuestion(
+                    state.headerQuizMode,
+                    state.headerQuizQuestion.id
+                ),
+                headerQuizSelected = null
+            )
+        }
+    }
+
+    fun resetHeaderQuizStats() {
+        _uiState.update {
+            it.copy(
+                headerQuizStreak = 0,
+                headerQuizCorrect = 0,
+                headerQuizTotal = 0,
+                headerQuizSelected = null,
+                headerQuizQuestion = HeaderQuizGenerator.nextQuestion(it.headerQuizMode, it.headerQuizQuestion.id),
+                statusMessage = "已重設標頭測驗計分"
+            )
+        }
     }
 
     // Quiz actions
@@ -208,6 +273,12 @@ class ApcsViewModel(application: Application) : AndroidViewModel(application) {
             val candidates = list.filter { it.id != curId }
             val picked = candidates[Random.nextInt(candidates.size)]
             state.copy(currentQuestionId = picked.id, selectedOptionIndex = null)
+        }
+    }
+
+    fun jumpToQuestion(id: String) {
+        _uiState.update {
+            it.copy(currentQuestionId = id, selectedOptionIndex = null)
         }
     }
 

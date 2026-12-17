@@ -54,3 +54,23 @@ data class ApcsQuestion(
     val answerIndex: Int,
     val explanation: String
 )
+
+enum class HeaderQuizMode(val label: String) {
+    MIXED("綜合"),
+    FUNC_TO_HEADER("函式→標頭"),
+    SUMMARY_TO_HEADER("用途→標頭"),
+    COMPLEXITY("猜複雜度")
+}
+
+data class HeaderQuizQuestion(
+    val id: String,
+    val modeLabel: String,
+    val prompt: String,
+    val highlightText: String,
+    val isHighlightMonospace: Boolean,
+    val subHint: String?,
+    val options: List<String>,
+    val answerIndex: Int,
+    val explanation: String,
+    val relatedHeaderId: String
+)
