@@ -1267,20 +1267,20 @@ private fun QuizTab(
             }
         }
         Spacer(modifier = Modifier.height(12.dp))
-    }
 
-    if (showAnswerSheet && total > 0) {
-        AnswerSheetDialog(
-            questions = state.filteredQuestions,
-            currentId = question.id,
-            correctIds = state.correctIds,
-            wrongIds = state.wrongIds,
-            onSelect = { id ->
-                onJumpTo(id)
-                showAnswerSheet = false
-            },
-            onDismiss = { showAnswerSheet = false }
-        )
+        if (showAnswerSheet && total > 0) {
+            AnswerSheetDialog(
+                questions = state.filteredQuestions,
+                currentId = question.id,
+                correctIds = state.correctIds,
+                wrongIds = state.wrongIds,
+                onSelect = { id ->
+                    onJumpTo(id)
+                    showAnswerSheet = false
+                },
+                onDismiss = { showAnswerSheet = false }
+            )
+        }
     }
 }
 
