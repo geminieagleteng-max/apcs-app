@@ -38,7 +38,9 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Shuffle
@@ -86,6 +88,7 @@ import com.apcs.study.model.HeaderQuizMode
 import com.apcs.study.model.QuizTopic
 import com.apcs.study.ui.theme.ApcsColors
 import com.apcs.study.ui.theme.CppHighlighter
+import com.apcs.study.ui.theme.LocalIsDarkTheme
 import kotlinx.coroutines.delay
 
 @Composable
@@ -120,7 +123,9 @@ fun ApcsScreen(viewModel: ApcsViewModel) {
             Spacer(modifier = Modifier.height(8.dp))
             ApcsHeader(
                 correctCount = state.correctIds.size,
-                totalCount = state.allQuestions.size
+                totalCount = state.allQuestions.size,
+                isDarkMode = state.isDarkMode,
+                onToggleDarkMode = viewModel::toggleDarkMode
             )
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -220,10 +225,11 @@ private fun ApcsSplashOverlay(onFinished: () -> Unit) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                val mujiRed = ApcsColors.MujiRed
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val r = 12.dp.toPx()
                     drawRoundRect(
-                        color = ApcsColors.MujiRed.copy(alpha = borderProgress.value),
+                        color = mujiRed.copy(alpha = borderProgress.value),
                         cornerRadius = CornerRadius(r, r),
                         style = Stroke(width = 2.5.dp.toPx())
                     )
@@ -261,7 +267,12 @@ private fun ApcsSplashOverlay(onFinished: () -> Unit) {
 }
 
 @Composable
-private fun ApcsHeader(correctCount: Int, totalCount: Int) {
+private fun ApcsHeader(
+    correctCount: Int,
+    totalCount: Int,
+    isDarkMode: Boolean,
+    onToggleDarkMode: () -> Unit
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -298,20 +309,40 @@ private fun ApcsHeader(correctCount: Int, totalCount: Int) {
                 letterSpacing = 1.5.sp
             )
         }
-        Box(
-            modifier = Modifier
-                .background(
-                    if (correctCount == totalCount && totalCount > 0) ApcsColors.SuccessGreenSoft else ApcsColors.SoftSurface,
-                    RoundedCornerShape(3.dp)
-                )
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = "觀念精熟 $correctCount / $totalCount",
-                color = if (correctCount == totalCount && totalCount > 0) ApcsColors.SuccessGreen else ApcsColors.InkSecondary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium
-            )
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .background(ApcsColors.SoftSurface, RoundedCornerShape(3.dp))
+                    .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(3.dp))
+                    .clickable { onToggleDarkMode() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (isDarkMode) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                    contentDescription = if (isDarkMode) "切換淺色模式" else "切換夜間模式",
+                    tint = ApcsColors.InkSecondary,
+                    modifier = Modifier.size(15.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .background(
+                        if (correctCount == totalCount && totalCount > 0) ApcsColors.SuccessGreenSoft else ApcsColors.SoftSurface,
+                        RoundedCornerShape(3.dp)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = "精熟 $correctCount / $totalCount",
+                    color = if (correctCount == totalCount && totalCount > 0) ApcsColors.SuccessGreen else ApcsColors.InkSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
         }
     }
 }
@@ -1059,7 +1090,8 @@ private fun FunctionDetailDialog(
 
 @Composable
 private fun CodeBlock(code: String) {
-    val highlighted = remember(code) { CppHighlighter.highlight(code) }
+    val isDark = LocalIsDarkTheme.current
+    val highlighted = remember(code, isDark) { CppHighlighter.highlight(code, isDark) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1654,8 +1686,9 @@ private fun HeaderQuizTab(
                         .padding(horizontal = 14.dp, vertical = 14.dp)
                 ) {
                     if (q.isHighlightMonospace) {
-                        val highlighted = remember(q.highlightText) {
-                            CppHighlighter.highlight(q.highlightText)
+                        val isDark = LocalIsDarkTheme.current
+                        val highlighted = remember(q.highlightText, isDark) {
+                            CppHighlighter.highlight(q.highlightText, isDark)
                         }
                         Text(
                             text = highlighted,
@@ -1805,7 +1838,7 @@ private fun HeaderQuizTab(
         ) {
             Text(
                 text = if (answered) "下一題" else "略過，換一題",
-                color = Color.White,
+                color = if (answered) Color.White else ApcsColors.PaperBg,
                 fontSize = 13.sp
             )
         }

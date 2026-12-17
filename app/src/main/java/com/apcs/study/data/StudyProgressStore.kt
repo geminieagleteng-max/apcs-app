@@ -25,9 +25,16 @@ class StudyProgressStore(context: Context) {
             .apply()
     }
 
+    fun loadDarkMode(): Boolean = prefs.getBoolean(KEY_DARK_MODE, false)
+
+    fun saveDarkMode(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_DARK_MODE, enabled).apply()
+    }
+
     companion object {
         private const val KEY_BOOKMARKS = "header_bookmarks"
         private const val KEY_CORRECT = "quiz_correct_ids"
         private const val KEY_WRONG = "quiz_wrong_ids"
+        private const val KEY_DARK_MODE = "dark_mode"
     }
 }

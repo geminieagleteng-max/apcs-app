@@ -20,6 +20,7 @@ import kotlin.random.Random
 
 data class ApcsUiState(
     val activeTab: Int = 0,
+    val isDarkMode: Boolean = false,
     val statusMessage: String? = null,
 
     // Header cheat sheet
@@ -95,6 +96,7 @@ class ApcsViewModel(application: Application) : AndroidViewModel(application) {
     private val store = StudyProgressStore(application)
     private val _uiState = MutableStateFlow(
         ApcsUiState(
+            isDarkMode = store.loadDarkMode(),
             bookmarkedIds = store.loadBookmarks(),
             correctIds = store.loadCorrectIds(),
             wrongIds = store.loadWrongIds()
@@ -104,6 +106,14 @@ class ApcsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectTab(tab: Int) {
         _uiState.update { it.copy(activeTab = tab, statusMessage = null) }
+    }
+
+    fun toggleDarkMode() {
+        _uiState.update { state ->
+            val next = !state.isDarkMode
+            store.saveDarkMode(next)
+            state.copy(isDarkMode = next)
+        }
     }
 
     fun showMessage(msg: String) {

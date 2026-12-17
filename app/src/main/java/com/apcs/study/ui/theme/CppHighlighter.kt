@@ -12,12 +12,19 @@ import androidx.compose.ui.text.font.FontWeight
  * Designed to preserve the calm paper aesthetic while improving code readability.
  */
 object CppHighlighter {
-    private val ColorComment = Color(0xFF8C877E)
-    private val ColorPreprocessor = Color(0xFF7F0019)
-    private val ColorString = Color(0xFF3A6B52)
-    private val ColorKeyword = Color(0xFF365070)
-    private val ColorType = Color(0xFF735338)
-    private val ColorNumber = Color(0xFF99482C)
+    private val LightComment = Color(0xFF8C877E)
+    private val LightPreprocessor = Color(0xFF7F0019)
+    private val LightString = Color(0xFF3A6B52)
+    private val LightKeyword = Color(0xFF365070)
+    private val LightType = Color(0xFF735338)
+    private val LightNumber = Color(0xFF99482C)
+
+    private val DarkComment = Color(0xFF827C72)
+    private val DarkPreprocessor = Color(0xFFE06C7E)
+    private val DarkString = Color(0xFF7CC49E)
+    private val DarkKeyword = Color(0xFF82A8D8)
+    private val DarkType = Color(0xFFD4AC82)
+    private val DarkNumber = Color(0xFFE08B6D)
 
     private val keywords = setOf(
         "auto", "break", "case", "char", "class", "const", "continue", "default",
@@ -35,7 +42,14 @@ object CppHighlighter {
         "LLONG_MIN", "npos"
     )
 
-    fun highlight(code: String): AnnotatedString = buildAnnotatedString {
+    fun highlight(code: String, isDark: Boolean = false): AnnotatedString = buildAnnotatedString {
+        val colorComment = if (isDark) DarkComment else LightComment
+        val colorPreprocessor = if (isDark) DarkPreprocessor else LightPreprocessor
+        val colorString = if (isDark) DarkString else LightString
+        val colorKeyword = if (isDark) DarkKeyword else LightKeyword
+        val colorType = if (isDark) DarkType else LightType
+        val colorNumber = if (isDark) DarkNumber else LightNumber
+
         append(code)
         val n = code.length
         var i = 0
@@ -47,7 +61,7 @@ object CppHighlighter {
                 val start = i
                 while (i < n && code[i] != '\n') i++
                 addStyle(
-                    SpanStyle(color = ColorComment, fontStyle = FontStyle.Italic),
+                    SpanStyle(color = colorComment, fontStyle = FontStyle.Italic),
                     start,
                     i
                 )
@@ -61,7 +75,7 @@ object CppHighlighter {
                 while (i + 1 < n && !(code[i] == '*' && code[i + 1] == '/')) i++
                 i = (i + 2).coerceAtMost(n)
                 addStyle(
-                    SpanStyle(color = ColorComment, fontStyle = FontStyle.Italic),
+                    SpanStyle(color = colorComment, fontStyle = FontStyle.Italic),
                     start,
                     i
                 )
@@ -85,7 +99,7 @@ object CppHighlighter {
                         i++
                     }
                 }
-                addStyle(SpanStyle(color = ColorString), start, i)
+                addStyle(SpanStyle(color = colorString), start, i)
                 continue
             }
 
@@ -95,7 +109,7 @@ object CppHighlighter {
                 i++
                 while (i < n && code[i].isLetterOrDigit()) i++
                 addStyle(
-                    SpanStyle(color = ColorPreprocessor, fontWeight = FontWeight.Medium),
+                    SpanStyle(color = colorPreprocessor, fontWeight = FontWeight.Medium),
                     start,
                     i
                 )
@@ -108,7 +122,7 @@ object CppHighlighter {
                         while (j < n && code[j] != '>' && code[j] != '\n') j++
                         if (j < n && code[j] == '>') {
                             j++
-                            addStyle(SpanStyle(color = ColorString), hStart, j)
+                            addStyle(SpanStyle(color = colorString), hStart, j)
                             i = j
                         }
                     }
@@ -135,7 +149,7 @@ object CppHighlighter {
                     }
                 }
                 while (i < n && (code[i] == 'L' || code[i] == 'l' || code[i] == 'U' || code[i] == 'u' || code[i] == 'f')) i++
-                addStyle(SpanStyle(color = ColorNumber), start, i)
+                addStyle(SpanStyle(color = colorNumber), start, i)
                 continue
             }
 
@@ -146,12 +160,12 @@ object CppHighlighter {
                 val word = code.substring(start, i)
                 when {
                     word in keywords -> addStyle(
-                        SpanStyle(color = ColorKeyword, fontWeight = FontWeight.Medium),
+                        SpanStyle(color = colorKeyword, fontWeight = FontWeight.Medium),
                         start,
                         i
                     )
                     word in stdTypes -> addStyle(
-                        SpanStyle(color = ColorType),
+                        SpanStyle(color = colorType),
                         start,
                         i
                     )
