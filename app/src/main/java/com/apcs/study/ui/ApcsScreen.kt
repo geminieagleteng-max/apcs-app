@@ -4,12 +4,15 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,11 +42,15 @@ import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material.icons.outlined.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -60,15 +67,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -79,6 +93,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.apcs.study.data.HeaderData
+import com.apcs.study.data.QuickRefTab
 import com.apcs.study.model.ApcsQuestion
 import com.apcs.study.model.Difficulty
 import com.apcs.study.model.HeaderCategory
@@ -417,6 +432,7 @@ private fun HeadersTab(
         selectedContainerColor = ApcsColors.MujiRedSoft,
         selectedLabelColor = ApcsColors.MujiRed
     )
+    var showQuickRef by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -477,34 +493,71 @@ private fun HeadersTab(
                 if (state.headerQuery.isBlank() && state.headerCategory == null && !state.bookmarkedOnly) {
                     item(key = "starter_banner") {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(ApcsColors.SoftSurface, RoundedCornerShape(4.dp))
-                                .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(4.dp))
-                                .clickable { onCopyStarter() }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "考場起手式：萬用標頭 + IO 加速",
-                                    color = ApcsColors.InkPrimary,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    text = "點擊一鍵複製 #include <bits/stdc++.h> 模板",
-                                    color = ApcsColors.InkMuted,
-                                    fontSize = 11.sp
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .background(ApcsColors.SoftSurface, RoundedCornerShape(4.dp))
+                                    .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(4.dp))
+                                    .clickable { onCopyStarter() }
+                                    .padding(horizontal = 11.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "考場起手式",
+                                        color = ApcsColors.InkPrimary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = "複製 IO 加速",
+                                        color = ApcsColors.InkMuted,
+                                        fontSize = 10.sp
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Outlined.ContentCopy,
+                                    contentDescription = "複製",
+                                    tint = ApcsColors.MujiRed,
+                                    modifier = Modifier.size(15.dp)
                                 )
                             }
-                            Icon(
-                                imageVector = Icons.Outlined.ContentCopy,
-                                contentDescription = "複製",
-                                tint = ApcsColors.MujiRed,
-                                modifier = Modifier.size(16.dp)
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .background(ApcsColors.SoftSurface, RoundedCornerShape(4.dp))
+                                    .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(4.dp))
+                                    .clickable { showQuickRef = true }
+                                    .padding(horizontal = 11.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "考場速查小抄",
+                                        color = ApcsColors.InkPrimary,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = "ASCII / 型別 / N 上限",
+                                        color = ApcsColors.InkMuted,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Outlined.TableChart,
+                                    contentDescription = "速查小抄",
+                                    tint = ApcsColors.MujiRed,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -518,6 +571,9 @@ private fun HeadersTab(
                 }
             }
         }
+    }
+    if (showQuickRef) {
+        QuickRefDialog(onDismiss = { showQuickRef = false })
     }
 }
 
@@ -608,7 +664,7 @@ private fun HeaderDetailScreen(
     onCopySnippet: (String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var selectedFunction by remember(entry.id) { mutableStateOf<HeaderFunction?>(null) }
+    var selectedFnIndex by remember(entry.id) { mutableStateOf<Int?>(null) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -773,7 +829,7 @@ private fun HeaderDetailScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { selectedFunction = fn }
+                                .clickable { selectedFnIndex = idx }
                                 .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -870,13 +926,26 @@ private fun HeaderDetailScreen(
         }
     }
 
-    selectedFunction?.let { fn ->
-        FunctionDetailDialog(
-            headerName = entry.name,
-            fn = fn,
-            onCopy = { code, label -> onCopySnippet(code, label) },
-            onDismiss = { selectedFunction = null }
-        )
+    selectedFnIndex?.let { idx ->
+        val fn = entry.functions.getOrNull(idx)
+        if (fn != null) {
+            FunctionDetailDialog(
+                headerName = entry.name,
+                fn = fn,
+                index = idx,
+                total = entry.functions.size,
+                onPrev = { if (idx > 0) selectedFnIndex = idx - 1 },
+                onNext = {
+                    if (idx < entry.functions.lastIndex) {
+                        selectedFnIndex = idx + 1
+                    } else {
+                        selectedFnIndex = null
+                    }
+                },
+                onCopy = { code, label -> onCopySnippet(code, label) },
+                onDismiss = { selectedFnIndex = null }
+            )
+        }
     }
 }
 
@@ -884,6 +953,10 @@ private fun HeaderDetailScreen(
 private fun FunctionDetailDialog(
     headerName: String,
     fn: HeaderFunction,
+    index: Int,
+    total: Int,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
     onCopy: (String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -923,7 +996,7 @@ private fun FunctionDetailDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = headerName,
+                            text = if (total > 1) "$headerName · ${index + 1} / $total" else headerName,
                             color = ApcsColors.InkMuted,
                             fontSize = 11.sp,
                             fontFamily = FontFamily.Monospace
@@ -1076,13 +1149,49 @@ private fun FunctionDetailDialog(
             }
 
             Spacer(modifier = Modifier.height(2.dp))
-            Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = ApcsColors.MujiRed),
-                shape = RoundedCornerShape(3.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("關閉", color = Color.White, fontSize = 13.sp)
+            if (total > 1) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onPrev,
+                        enabled = index > 0,
+                        shape = RoundedCornerShape(3.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (index > 0) ApcsColors.Hairline else ApcsColors.Hairline.copy(alpha = 0.4f)
+                        ),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = "上一個",
+                            color = if (index > 0) ApcsColors.InkPrimary else ApcsColors.InkMuted,
+                            fontSize = 13.sp
+                        )
+                    }
+                    Button(
+                        onClick = onNext,
+                        colors = ButtonDefaults.buttonColors(containerColor = ApcsColors.MujiRed),
+                        shape = RoundedCornerShape(3.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = if (index < total - 1) "下一個" else "關閉",
+                            color = Color.White,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            } else {
+                Button(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(containerColor = ApcsColors.MujiRed),
+                    shape = RoundedCornerShape(3.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("關閉", color = Color.White, fontSize = 13.sp)
+                }
             }
         }
     }
@@ -1124,6 +1233,7 @@ private fun QuizTab(
     onReset: () -> Unit
 ) {
     var showAnswerSheet by remember { mutableStateOf(false) }
+    var showScratchpad by remember { mutableStateOf(false) }
     val chipColors = FilterChipDefaults.filterChipColors(
         selectedContainerColor = ApcsColors.MujiRedSoft,
         selectedLabelColor = ApcsColors.MujiRed
@@ -1405,6 +1515,18 @@ private fun QuizTab(
             Spacer(modifier = Modifier.height(6.dp))
         }
 
+        // Docked collapsible scratchpad (auto-clears on question change, zero scroll conflict)
+        AnimatedVisibility(
+            visible = showScratchpad,
+            enter = expandVertically(),
+            exit = shrinkVertically()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                ScratchpadPanel(questionKey = question.id)
+            }
+        }
+
         // Bottom navigation bar
         Spacer(modifier = Modifier.height(8.dp))
         Row(
@@ -1420,11 +1542,35 @@ private fun QuizTab(
             ) {
                 Text("上一題", color = ApcsColors.InkPrimary, fontSize = 13.sp)
             }
-            OutlinedButton(
-                onClick = onRandom,
-                shape = RoundedCornerShape(3.dp),
-                border = BorderStroke(1.dp, ApcsColors.Hairline),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(
+                        if (showScratchpad) ApcsColors.MujiRedSoft else ApcsColors.CardBg,
+                        RoundedCornerShape(3.dp)
+                    )
+                    .border(
+                        1.dp,
+                        if (showScratchpad) ApcsColors.MujiRed else ApcsColors.Hairline,
+                        RoundedCornerShape(3.dp)
+                    )
+                    .clickable { showScratchpad = !showScratchpad },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Draw,
+                    contentDescription = "手寫草稿紙",
+                    tint = if (showScratchpad) ApcsColors.MujiRed else ApcsColors.InkSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(ApcsColors.CardBg, RoundedCornerShape(3.dp))
+                    .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(3.dp))
+                    .clickable { onRandom() },
+                contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Shuffle,
@@ -1843,5 +1989,328 @@ private fun HeaderQuizTab(
             )
         }
         Spacer(modifier = Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun ScratchpadPanel(questionKey: String) {
+    val strokes = remember(questionKey) { mutableStateListOf<Pair<Boolean, List<Offset>>>() }
+    var activeStroke by remember(questionKey) { mutableStateOf<List<Offset>>(emptyList()) }
+    var useRedInk by remember { mutableStateOf(false) }
+
+    val primaryInk = ApcsColors.InkPrimary
+    val redInk = ApcsColors.MujiRed
+    val dotColor = ApcsColors.Hairline
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(ApcsColors.CardBg, RoundedCornerShape(4.dp))
+            .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(4.dp))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(ApcsColors.SoftSurface)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "草稿紙 · 切題自動清空",
+                color = ApcsColors.InkMuted,
+                fontSize = 10.sp
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .background(primaryInk, RoundedCornerShape(9.dp))
+                        .border(
+                            if (!useRedInk) 2.dp else 1.dp,
+                            if (!useRedInk) ApcsColors.MujiRed else ApcsColors.Hairline,
+                            RoundedCornerShape(9.dp)
+                        )
+                        .clickable { useRedInk = false }
+                )
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .background(redInk, RoundedCornerShape(9.dp))
+                        .border(
+                            if (useRedInk) 2.dp else 1.dp,
+                            if (useRedInk) primaryInk else ApcsColors.Hairline,
+                            RoundedCornerShape(9.dp)
+                        )
+                        .clickable { useRedInk = true }
+                )
+                Spacer(modifier = Modifier.width(2.dp))
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clickable(enabled = strokes.isNotEmpty()) {
+                            if (strokes.isNotEmpty()) strokes.removeAt(strokes.lastIndex)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Undo,
+                        contentDescription = "復原",
+                        tint = if (strokes.isNotEmpty()) ApcsColors.InkSecondary else ApcsColors.InkMuted.copy(alpha = 0.4f),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clickable(enabled = strokes.isNotEmpty()) {
+                            strokes.clear()
+                            activeStroke = emptyList()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteOutline,
+                        contentDescription = "清空",
+                        tint = if (strokes.isNotEmpty()) ApcsColors.InkSecondary else ApcsColors.InkMuted.copy(alpha = 0.4f),
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+        }
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(175.dp)
+                .clipToBounds()
+                .background(ApcsColors.CodeBg)
+                .pointerInput(questionKey) {
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            activeStroke = listOf(offset)
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            activeStroke = activeStroke + change.position
+                        },
+                        onDragEnd = {
+                            if (activeStroke.isNotEmpty()) {
+                                strokes.add(useRedInk to activeStroke)
+                                activeStroke = emptyList()
+                            }
+                        },
+                        onDragCancel = {
+                            activeStroke = emptyList()
+                        }
+                    )
+                }
+        ) {
+            // Subtle MUJI dot grid
+            val stepPx = 18.dp.toPx()
+            val dotRadius = 1.dp.toPx()
+            var y = stepPx
+            while (y < size.height) {
+                var x = stepPx
+                while (x < size.width) {
+                    drawCircle(color = dotColor, radius = dotRadius, center = Offset(x, y))
+                    x += stepPx
+                }
+                y += stepPx
+            }
+
+            val strokeStyle = Stroke(
+                width = 2.4.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+
+            fun drawPoints(pts: List<Offset>, color: Color) {
+                if (pts.isEmpty()) return
+                if (pts.size == 1) {
+                    drawCircle(color = color, radius = 1.4.dp.toPx(), center = pts[0])
+                    return
+                }
+                val path = Path().apply {
+                    moveTo(pts[0].x, pts[0].y)
+                    for (i in 1 until pts.size) {
+                        lineTo(pts[i].x, pts[i].y)
+                    }
+                }
+                drawPath(path = path, color = color, style = strokeStyle)
+            }
+
+            strokes.forEach { (isRed, pts) ->
+                drawPoints(pts, if (isRed) redInk else primaryInk)
+            }
+            drawPoints(activeStroke, if (useRedInk) redInk else primaryInk)
+        }
+    }
+}
+
+@Composable
+private fun QuickRefDialog(onDismiss: () -> Unit) {
+    var activeTab by remember { mutableStateOf(QuickRefTab.ASCII) }
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = ApcsColors.MujiRedSoft,
+        selectedLabelColor = ApcsColors.MujiRed
+    )
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(ApcsColors.PaperBg)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ApcsColors.CardBg)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "返回",
+                        tint = ApcsColors.InkPrimary
+                    )
+                }
+                Text(
+                    text = "考場速查小抄",
+                    color = ApcsColors.InkPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(ApcsColors.Hairline)
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    QuickRefTab.entries.forEach { tab ->
+                        FilterChip(
+                            selected = activeTab == tab,
+                            onClick = { activeTab = tab },
+                            label = { Text(tab.label, fontSize = 11.sp) },
+                            colors = chipColors
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ApcsColors.CardBg, RoundedCornerShape(4.dp))
+                            .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(4.dp))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(ApcsColors.SoftSurface)
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = activeTab.colLeft,
+                                color = ApcsColors.InkSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1.05f)
+                            )
+                            Text(
+                                text = activeTab.colRight,
+                                color = ApcsColors.InkSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1.25f)
+                            )
+                        }
+                        activeTab.rows.forEach { row ->
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(ApcsColors.Hairline)
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = row.left,
+                                    color = ApcsColors.InkPrimary,
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1.05f)
+                                )
+                                Column(modifier = Modifier.weight(1.25f)) {
+                                    Text(
+                                        text = row.right,
+                                        color = ApcsColors.InkPrimary,
+                                        fontSize = 12.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                    if (row.note.isNotBlank()) {
+                                        Text(
+                                            text = row.note,
+                                            color = if (row.note.contains("！")) ApcsColors.MujiRed else ApcsColors.InkMuted,
+                                            fontSize = 10.5.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ApcsColors.MujiRedSoft, RoundedCornerShape(4.dp))
+                            .padding(12.dp)
+                    ) {
+                        Text(
+                            text = "考場提醒：${activeTab.tip}",
+                            color = ApcsColors.MujiRed,
+                            fontSize = 12.sp,
+                            lineHeight = 19.sp
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+            }
+        }
     }
 }
