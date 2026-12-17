@@ -32,9 +32,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CheckCircleOutline
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.MenuBook
@@ -79,6 +81,7 @@ import com.apcs.study.model.ApcsQuestion
 import com.apcs.study.model.Difficulty
 import com.apcs.study.model.HeaderCategory
 import com.apcs.study.model.HeaderEntry
+import com.apcs.study.model.HeaderFunction
 import com.apcs.study.model.HeaderQuizMode
 import com.apcs.study.model.QuizTopic
 import com.apcs.study.ui.theme.ApcsColors
@@ -574,6 +577,8 @@ private fun HeaderDetailScreen(
     onCopySnippet: (String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var selectedFunction by remember(entry.id) { mutableStateOf<HeaderFunction?>(null) }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -708,153 +713,86 @@ private fun HeaderDetailScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = "常用語法・格式與範例",
-                        color = ApcsColors.MujiRed,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "常用語法",
+                            color = ApcsColors.MujiRed,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "點擊查看格式與範例",
+                            color = ApcsColors.InkMuted,
+                            fontSize = 10.sp
+                        )
+                    }
                     entry.functions.forEachIndexed { idx, fn ->
                         if (idx > 0) {
-                            Spacer(modifier = Modifier.height(2.dp))
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(1.dp)
                                     .background(ApcsColors.Hairline)
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedFunction = fn }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Text(
-                                    text = fn.signature,
-                                    color = ApcsColors.InkPrimary,
-                                    fontSize = 13.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                if (fn.complexity != "—") {
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .background(ApcsColors.SoftSurface, RoundedCornerShape(2.dp))
-                                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = fn.complexity,
-                                            color = ApcsColors.InkSecondary,
-                                            fontSize = 10.sp,
-                                            fontFamily = FontFamily.Monospace
-                                        )
-                                    }
-                                }
-                            }
-                            Text(
-                                text = fn.description,
-                                color = ApcsColors.InkSecondary,
-                                fontSize = 12.sp,
-                                lineHeight = 18.sp
-                            )
-                            if (fn.usageFormat.isNotBlank() || fn.usageExample.isNotBlank()) {
-                                val copyTarget = fn.usageExample.ifBlank { fn.usageFormat }
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(ApcsColors.CodeBg, RoundedCornerShape(3.dp))
-                                        .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(3.dp))
-                                        .clickable { onCopySnippet(copyTarget, "${fn.signature} 範例") }
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (fn.usageFormat.isNotBlank()) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.Top
+                                    Text(
+                                        text = fn.signature,
+                                        color = ApcsColors.InkPrimary,
+                                        fontSize = 13.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (fn.complexity != "—") {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .background(ApcsColors.SoftSurface, RoundedCornerShape(2.dp))
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
                                         ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .padding(top = 2.dp)
-                                                    .background(ApcsColors.MujiRedSoft, RoundedCornerShape(2.dp))
-                                                    .padding(horizontal = 5.dp, vertical = 1.dp)
-                                            ) {
-                                                Text(
-                                                    text = "格式",
-                                                    color = ApcsColors.MujiRed,
-                                                    fontSize = 9.sp,
-                                                    fontWeight = FontWeight.Medium
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .horizontalScroll(rememberScrollState())
-                                            ) {
-                                                Text(
-                                                    text = fn.usageFormat,
-                                                    color = ApcsColors.InkSecondary,
-                                                    fontSize = 11.5.sp,
-                                                    lineHeight = 17.sp,
-                                                    fontFamily = FontFamily.Monospace
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Icon(
-                                                imageVector = Icons.Outlined.ContentCopy,
-                                                contentDescription = "複製",
-                                                tint = ApcsColors.InkMuted,
-                                                modifier = Modifier
-                                                    .padding(top = 2.dp)
-                                                    .size(12.dp)
+                                            Text(
+                                                text = fn.complexity,
+                                                color = ApcsColors.InkSecondary,
+                                                fontSize = 10.sp,
+                                                fontFamily = FontFamily.Monospace
                                             )
                                         }
                                     }
-                                    if (fn.usageExample.isNotBlank()) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.Top
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .padding(top = 2.dp)
-                                                    .background(ApcsColors.CardBg, RoundedCornerShape(2.dp))
-                                                    .border(0.5.dp, ApcsColors.Hairline, RoundedCornerShape(2.dp))
-                                                    .padding(horizontal = 5.dp, vertical = 1.dp)
-                                            ) {
-                                                Text(
-                                                    text = "範例",
-                                                    color = ApcsColors.InkPrimary,
-                                                    fontSize = 9.sp,
-                                                    fontWeight = FontWeight.Medium
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .horizontalScroll(rememberScrollState())
-                                            ) {
-                                                val highlightedExample = remember(fn.usageExample) {
-                                                    CppHighlighter.highlight(fn.usageExample)
-                                                }
-                                                Text(
-                                                    text = highlightedExample,
-                                                    color = ApcsColors.InkPrimary,
-                                                    fontSize = 11.5.sp,
-                                                    lineHeight = 17.sp,
-                                                    fontFamily = FontFamily.Monospace
-                                                )
-                                            }
-                                        }
-                                    }
                                 }
+                                Text(
+                                    text = fn.description,
+                                    color = ApcsColors.InkSecondary,
+                                    fontSize = 12.sp,
+                                    lineHeight = 18.sp
+                                )
                             }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                contentDescription = "查看詳情",
+                                tint = ApcsColors.InkMuted,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                 }
@@ -897,6 +835,223 @@ private fun HeaderDetailScreen(
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+
+    selectedFunction?.let { fn ->
+        FunctionDetailDialog(
+            headerName = entry.name,
+            fn = fn,
+            onCopy = { code, label -> onCopySnippet(code, label) },
+            onDismiss = { selectedFunction = null }
+        )
+    }
+}
+
+@Composable
+private fun FunctionDetailDialog(
+    headerName: String,
+    fn: HeaderFunction,
+    onCopy: (String, String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var copiedLabel by remember(fn.signature) { mutableStateOf<String?>(null) }
+    LaunchedEffect(copiedLabel) {
+        if (copiedLabel != null) {
+            delay(1600)
+            copiedLabel = null
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .background(ApcsColors.PaperBg, RoundedCornerShape(6.dp))
+                .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(6.dp))
+                .verticalScroll(rememberScrollState())
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = headerName,
+                            color = ApcsColors.InkMuted,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        if (fn.complexity != "—") {
+                            Box(
+                                modifier = Modifier
+                                    .background(ApcsColors.SoftSurface, RoundedCornerShape(2.dp))
+                                    .padding(horizontal = 6.dp, vertical = 1.dp)
+                            ) {
+                                Text(
+                                    text = fn.complexity,
+                                    color = ApcsColors.InkSecondary,
+                                    fontSize = 10.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = fn.signature,
+                        color = ApcsColors.InkPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "關閉",
+                        tint = ApcsColors.InkMuted,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
+
+            Text(
+                text = fn.description,
+                color = ApcsColors.InkSecondary,
+                fontSize = 13.sp,
+                lineHeight = 20.sp
+            )
+
+            copiedLabel?.let { msg ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ApcsColors.SuccessGreenSoft, RoundedCornerShape(3.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Text(text = msg, color = ApcsColors.SuccessGreen, fontSize = 11.sp)
+                }
+            }
+
+            if (fn.usageFormat.isNotBlank()) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .background(ApcsColors.MujiRedSoft, RoundedCornerShape(2.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "格式",
+                                color = ApcsColors.MujiRed,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                onCopy(fn.usageFormat, "${fn.signature} 格式")
+                                copiedLabel = "已複製格式"
+                            },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        ) {
+                            Icon(
+                                Icons.Outlined.ContentCopy,
+                                contentDescription = null,
+                                tint = ApcsColors.InkSecondary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("複製格式", color = ApcsColors.InkSecondary, fontSize = 11.sp)
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ApcsColors.CardBg, RoundedCornerShape(3.dp))
+                            .border(1.dp, ApcsColors.Hairline, RoundedCornerShape(3.dp))
+                            .horizontalScroll(rememberScrollState())
+                            .padding(12.dp)
+                    ) {
+                        Text(
+                            text = fn.usageFormat,
+                            color = ApcsColors.InkPrimary,
+                            fontSize = 12.5.sp,
+                            lineHeight = 19.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
+            }
+
+            if (fn.usageExample.isNotBlank()) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .background(ApcsColors.SoftSurface, RoundedCornerShape(2.dp))
+                                .border(0.5.dp, ApcsColors.Hairline, RoundedCornerShape(2.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "範例",
+                                color = ApcsColors.InkPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        TextButton(
+                            onClick = {
+                                onCopy(fn.usageExample, "${fn.signature} 範例")
+                                copiedLabel = "已複製範例"
+                            },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                        ) {
+                            Icon(
+                                Icons.Outlined.ContentCopy,
+                                contentDescription = null,
+                                tint = ApcsColors.MujiRed,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("複製範例", color = ApcsColors.MujiRed, fontSize = 11.sp)
+                        }
+                    }
+                    CodeBlock(code = fn.usageExample)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(2.dp))
+            Button(
+                onClick = onDismiss,
+                colors = ButtonDefaults.buttonColors(containerColor = ApcsColors.MujiRed),
+                shape = RoundedCornerShape(3.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("關閉", color = Color.White, fontSize = 13.sp)
             }
         }
     }
